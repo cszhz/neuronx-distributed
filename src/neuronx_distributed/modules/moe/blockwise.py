@@ -391,6 +391,8 @@ def _call_shard_on_intermediate_kernel(args: BlockwiseMatmulArgs):
         down_proj_weight=args.down_proj_weight,
         gate_and_up_proj_bias=args.gate_up_proj_bias.view(E, 2, -1) if args.gate_up_proj_bias is not None else None,
         down_proj_bias=args.down_proj_bias,
+        gate_up_proj_scale=args.gate_up_proj_scale,
+        down_proj_scale=args.down_proj_scale,
         activation_function=args.kernel_act_fn,
         # Block related
         block_size=args.block_size,
@@ -1103,10 +1105,10 @@ class BlockwiseMatmulNKIFunc(torch.autograd.Function):
             else:
                 output, gate_up_activations, down_activations = _call_training_kernel(args)
         elif logical_nc_config == 2:
-            if down_proj_scale is not None:
-                output = _call_block_parallel_allocated_kernel(args)
-            elif use_shard_on_intermediate_dynamic_while:
+            if use_shard_on_intermediate_dynamic_while:
                 output = _call_shard_on_intermediate_kernel(args)
+            elif down_proj_scale is not None:
+                output = _call_block_parallel_allocated_kernel(args)
             elif use_shard_on_block_dynamic_while:
                 if args.gate_up_proj_bias is not None and _bwmm_shard_on_block_nki_call is not None:
                     output = _call_bwmm_shard_on_block_kernel(args)

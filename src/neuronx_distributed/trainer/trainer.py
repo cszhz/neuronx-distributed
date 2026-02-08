@@ -6,6 +6,7 @@ import torch
 import torch_xla.core.xla_model as xm
 from packaging import version
 
+from neuronx_distributed.utils.utils import hardware
 from neuronx_distributed.optimizer import NeuronZero1Optimizer, NeuronEPZero1Optimizer
 from neuronx_distributed.modules.lora import LoraConfig, LoraModel
 from neuronx_distributed.parallel_layers import parallel_state
@@ -25,7 +26,7 @@ from neuronx_distributed.utils.model_utils import (
     check_delay_tracing,
     get_delay_tracing,
 )
-
+from torch_neuronx.utils import get_platform_target
 logger = get_logger()
 
 
@@ -275,6 +276,10 @@ def initialize_optimizer_from_class(nxd_config, optimizer_class, parameters, mod
                 os.getenv("ALL_GATHER_REDUCE_SCATTER_BUCKET_CAP_MB", _ALL_GATHER_REDUCE_SCATTER_BUCKET_CAP_MB)
             )
             reduce_scatter_bucket_cap = bucket_cap
+            #There is a bug related to coalesced operations on TRN2, this is a workaround for now
+            hardware_type = hardware(get_platform_target())
+            if hardware_type==hardware.TRN2:
+                bucket_cap = 130
             all_gather_bucket_cap = max(1, bucket_cap // parallel_state.get_data_parallel_size())
             zero1_configs.update({"bucket_cap_mb_all_gather": all_gather_bucket_cap})
             zero1_configs.update({"bucket_cap_mb_reduce_scatter": reduce_scatter_bucket_cap})
